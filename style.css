@@ -1,0 +1,446 @@
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: dark;
+  background: #05060a;
+  color: #f5f5f7;
+
+  --editor-font-size: 0.85rem;
+  --editor-line-height: 1.4;
+  --editor-padding-block: 0.6rem;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #05060a;
+  color: #f5f5f7;
+  overflow: hidden;
+}
+
+main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 1rem;
+  overflow: hidden;
+}
+
+/*#region header*/
+header {
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid #262837;
+  background: radial-gradient(circle at top left, #20263b, #05060a);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex: 0 0 auto;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+header h1 span {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+#status-chip {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #3a3c54;
+  background: rgba(0, 0, 0, 0.2);
+}
+/*#endregion*/
+
+/*#region panels*/
+.panel {
+  background: #0b0d15;
+  border-radius: 0.75rem;
+  border: 1px solid #212234;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.75rem;
+}
+
+.panel-header {
+  border-bottom: 1px solid #212234;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #c3c5e0;
+  padding-bottom: 0.75rem;
+}
+
+.panel-subtitle {
+  opacity: 0.7;
+}
+
+.panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: 0.75rem;
+}
+/*#endregion*/
+
+/*#region resizer*/
+.editor-resizer {
+  height: 4px;
+  cursor: row-resize;
+  margin: 0.75rem 0;
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.editor-resizer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+
+body.resizing {
+  user-select: none;
+}
+/*#endregion*/
+
+/*#region code editor*/
+.code-editor {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 400px;
+  background: #050711;
+  border-radius: 0.75rem;
+  border: 1px solid #25273a;
+  overflow: hidden;
+}
+
+.line-numbers {
+  flex: 0 0 auto;
+  padding-top: var(--editor-padding-block);
+  padding-bottom: var(--editor-padding-block);
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  user-select: none;
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular,
+    Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-line-height);
+  color: #6b6f8b;
+  background: #05060f;
+  border-right: 1px solid #25273a;
+  white-space: pre;
+  overflow: hidden;
+}
+
+textarea {
+  flex: 1 1 auto;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #f5f5f7;
+
+  padding-top: var(--editor-padding-block);
+  padding-bottom: var(--editor-padding-block);
+  padding-left: 0.7rem;
+  padding-right: 0.7rem;
+
+  font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular,
+    Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-line-height);
+  tab-size: 4;
+  resize: none; /* resizer controls height instead */
+  overflow: auto;
+}
+
+textarea:focus {
+  outline: none;
+}
+
+.code-editor:focus-within {
+  border-color: #4f82ff;
+  box-shadow: 0 0 0 1px #3255c6;
+}
+/*#endregion*/
+
+/*#region controls*/
+.controls {
+  align-items: center;
+}
+
+button {
+  border: none;
+  border-radius: 999px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+  background: #1b2340;
+  color: #f8f9ff;
+}
+
+button.primary {
+  background: linear-gradient(135deg, #4f82ff, #8f5bff);
+}
+
+button.danger {
+  background: #43202a;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.status-text {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+/*#endregion*/
+
+/*#region speed elector*/
+.speed-row {
+  font-size: 0.75rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+#speed-select {
+  background: #050711;
+  color: #f5f5f7;
+  border-radius: 999px;
+  border: 1px solid #25273a;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.75rem;
+}
+/*#endregion*/
+
+/*#region subpanel*/
+.subpanel {
+  background: #050711;
+  border-radius: 0.6rem;
+  border: 1px solid #202233;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow:hidden;
+}
+
+.subpanel-title {
+  text-align: center;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #c3c5e0;
+}
+/*#endregion*/
+
+/*#region panes*/
+.pane-title {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding-bottom: 0.75rem;
+  color: #a9accb;
+}
+
+.state-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-log-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  --editor-ratio: 0.7;
+  --log-ratio: 0.3;
+}
+
+.editor-pane,
+.log-pane {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-pane {
+  flex: 1 1 calc(var(--editor-ratio) * 100%);
+}
+.log-pane {
+  flex: 1 1 calc(var(--log-ratio) * 100%);
+}
+/*#endregion*/
+
+/*#region log*/
+.subpanel-log {
+  flex: 1 1 auto;
+}
+
+.log {
+  flex: 1 1 auto;
+  min-height: 120px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+  font-size: 0.75rem;
+  background: #050711;
+  border-radius: 0.75rem;
+  border: 1px solid #25273a;
+  padding: 0.75rem;
+}
+
+.log-line {
+  opacity: 0.85;
+}
+
+.log-line span.time {
+  opacity: 0.6;
+  margin-right: 0.25rem;
+}
+/*#endregion*/
+
+/*#region regfile/meta seciton*/
+.state-top {
+  flex: 0 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: row; /* side-by-side */
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.subpanel-registers {
+  flex: 1.3 1 0;
+}
+
+.subpanel-meta {
+  flex: 1 1 0;
+}
+/*#endregion*/
+
+/*#region memory*/
+.state-bottom {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.subpanel-mem {
+  flex: 1 1 auto;
+}
+
+.mem-summary {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.memory-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+/*#endregion*/
+
+/*#region meta*/
+.meta-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.meta-list li {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #25273a;
+  padding-top: 0.25rem;
+}
+
+.meta-label {
+  opacity: 0.75;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+  font-size: 0.75rem;
+}
+
+.meta-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+  font-size: 0.75rem;
+}
+/*#endregion*/
+
+/*#region Tables*/
+table th {
+  text-align: center;
+  border: 1px solid #25273a;
+  color: #c3c5e0;
+}
+
+table td {
+  text-align: right;
+}
+
+table td {
+  border-right: 1px solid #25273a;
+  border-left: 1px solid #25273a;
+}
+
+table {
+  margin-top: 0.5rem;
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+  font-size: 0.75rem;
+  border-bottom: 1px solid #25273a;
+}
+
+tbody tr:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.01);
+}
+
+tbody tr.current {
+  background: rgba(79, 130, 255, 0.18);
+}
+
+/*#endregion*/

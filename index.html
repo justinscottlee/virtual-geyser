@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Virtual Geyser – RISC-V Simulator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Virtual Geyser <span>• RISC-V Simulator</span></h1>
+    <span id="status-chip">Idle</span>
+  </header>
+
+  <main>
+    <!-- Left Panel: Controls, Code Editor, Execution Log -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>Program</div>
+        <div class="panel-subtitle">RV32IMAD • Code Editor • Log</div>
+      </div>
+      <div class="panel-body">
+        <div class="editor-log-container" id="editor-log-container">
+          <!-- Buttons for simulation control -->
+          <div class="controls">
+            <button class="primary" id="btn-load">Load Program</button>
+            <button id="btn-step">Step</button>
+            <button id="btn-run">Run</button>
+            <button class="danger" id="btn-reset">Reset</button>
+            <span class="status-text" id="status-text"></span>
+          </div>
+          
+          <!-- Speed selector for simulation -->
+          <div class="speed-row">
+              <label for="speed-select">Speed:</label>
+              <select id="speed-select">
+                <option value="1000">1 Hz</option>
+                <option value="500">2 Hz</option>
+                <option value="250">4 Hz</option>
+                <option value="100" selected>10 Hz</option>
+                <option value="10">100 Hz</option>
+                <option value="1">1000 Hz</option>
+                <option value="0">Unlimited</option>
+              </select>
+            </div>
+
+          <div class="editor-pane" id="editor-pane">
+
+            <!-- Code editor with line numbers -->
+            <div class="code-editor">
+              <div id="line-numbers" class="line-numbers"></div>
+              <textarea id="program-input" spellcheck="false"></textarea>
+            </div>
+          </div>
+
+          <div class="editor-resizer" id="editor-resizer"></div>
+
+          <div class="log-pane" id="log-pane">
+            <div class="pane-title">Execution Log</div>
+            <div id="log" class="log"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Panel: Registers, PC/Meta, Memory -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>CPU State</div>
+        <div class="panel-subtitle">Regfile • Meta • Memory</div>
+      </div>
+      <div class="panel-body">
+        <div class="state-pane" id="state-pane">
+          <!-- Top section: Regfile, PC/Meta -->
+          <div class="state-top" id="state-top">
+            <!-- Regfile -->
+            <div class="subpanel subpanel-registers">
+              <div class="subpanel-title">Regfile</div>
+              <div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Reg</th>
+                      <th>Dec</th>
+                      <th>Hex</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reg-body"></tbody>
+                </table>
+              </div>
+            </div>
+            <!-- PC/Meta -->
+            <div class="subpanel subpanel-meta">
+              <div class="subpanel-title">PC / Meta</div>
+              <ul class="meta-list">
+                <li>
+                  <span class="meta-label">PC</span>
+                  <span class="meta-value" id="meta-pc">0x00000000</span>
+                </li>
+                <li>
+                  <span class="meta-label">Cycles</span>
+                  <span class="meta-value" id="meta-cycles">0</span>
+                </li>
+                <li>
+                  <span class="meta-label">Halted</span>
+                  <span class="meta-value" id="meta-halted">false</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Bottom secion: Memory -->
+          <div class="state-bottom" id="state-bottom">
+            <div class="subpanel subpanel-mem">
+              <div class="subpanel-title-row">
+                <div class="subpanel-title">Memory</div>
+              </div>
+              <div class="memory-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Address</th>
+                      <th>Hex</th>
+                      <th>Dec</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mem-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ES module import-->
+  <script type="module" src="main.js"></script>
+</body>
+</html>
