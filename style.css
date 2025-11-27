@@ -133,7 +133,6 @@ body.resizing {
   position: relative;
   display: flex;
   flex: 1 1 auto;
-  min-height: 400px;
   background: #050711;
   border-radius: 0.75rem;
   border: 1px solid #25273a;
@@ -312,7 +311,6 @@ button:hover:not(:disabled) {
 
 .log {
   flex: 1 1 auto;
-  min-height: 120px;
   overflow: auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;

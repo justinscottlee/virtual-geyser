@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Virtual Geyser – RISC-V Simulator</title>
+  <title>Virtual Geyser – RISC-V Emulator</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header>
-    <h1>Virtual Geyser <span>• RISC-V Simulator</span></h1>
+    <h1>Virtual Geyser <span>• RISC-V Emulator</span></h1>
     <span id="status-chip">Idle</span>
   </header>
 
@@ -45,8 +45,7 @@
             </div>
 
           <div class="editor-pane" id="editor-pane">
-
-            <!-- Code editor with line numbers -->
+            <div class="pane-title">Code Editor</div>
             <div class="code-editor">
               <div id="line-numbers" class="line-numbers"></div>
               <textarea id="program-input" spellcheck="false"></textarea>
@@ -85,7 +84,7 @@
                       <th>Hex</th>
                     </tr>
                   </thead>
-                  <tbody id="reg-body"></tbody>
+                  <tbody id="regfile-body"></tbody>
                 </table>
               </div>
             </div>
@@ -120,11 +119,11 @@
                   <thead>
                     <tr>
                       <th>Address</th>
-                      <th>Hex</th>
                       <th>Dec</th>
+                      <th>Hex</th>
                     </tr>
                   </thead>
-                  <tbody id="mem-body"></tbody>
+                  <tbody id="memory-body"></tbody>
                 </table>
               </div>
             </div>

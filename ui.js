@@ -1,14 +1,14 @@
 import { CPU } from "./cpu.js";
 
-function renderRegisters() {
-  const tbody = document.getElementById("reg-body");
+function renderRegfile() {
+  const tbody = document.getElementById("regfile-body");
   if (!tbody) return;
 
   tbody.innerHTML = "";
   for (let i = 0; i < 32; i++) {
     const tr = document.createElement("tr");
-    if (i === 0) tr.style.opacity = 0.6;
-    const dec = CPU.regs[i] | 0;
+    if (i === 0) tr.style.opacity = 0.6; // x0 never changes (hardwired 0) -> give a faded appearance
+    const dec = CPU.regs[i];
     const hex = (dec >>> 0).toString(16).padStart(8, "0");
     tr.innerHTML = `
       <td>x${i}</td>
@@ -20,36 +20,29 @@ function renderRegisters() {
 }
 
 function renderMemory() {
-  const tbody = document.getElementById("mem-body");
-  const baseEl = document.getElementById("mem-base");
+  const tbody = document.getElementById("memory-body");
   if (!tbody) return;
 
   tbody.innerHTML = "";
 
   const wordsToShow = 512;
-  const baseAddr = 0;
-
-  if (baseEl) {
-    baseEl.textContent = "0x" + baseAddr.toString(16).padStart(8, "0");
-  }
 
   for (let i = 0; i < wordsToShow; i++) {
-    const wordIndex = (baseAddr >>> 2) + i;
-    if (wordIndex >= CPU.mem.length) break;
+    if (i >= CPU.mem.length) break;
 
-    const addr = wordIndex * 4;
-    const word = CPU.mem[wordIndex] | 0;
-    const hex = (word >>> 0).toString(16).padStart(8, "0");
+    const addr = i << 2;
+    const dec = CPU.mem[i];
+    const hex = (dec >>> 0).toString(16).padStart(8, "0");
     const tr = document.createElement("tr");
 
-    if ((CPU.pc >>> 2) === wordIndex) {
+    if ((CPU.pc >>> 2) === i) {
       tr.classList.add("current");
     }
 
     tr.innerHTML = `
       <td>0x${addr.toString(16).padStart(8, "0")}</td>
+      <td>${dec}</td>
       <td>0x${hex}</td>
-      <td>${word}</td>
     `;
     tbody.appendChild(tr);
   }
@@ -71,8 +64,9 @@ function renderMeta() {
   }
 }
 
+// public render function to render all objects
 export function renderAll() {
-  renderRegisters();
+  renderRegfile();
   renderMemory();
   renderMeta();
 }
@@ -81,7 +75,7 @@ export function setStatus(text) {
   const statusText = document.getElementById("status-text");
   const statusChip = document.getElementById("status-chip");
   if (statusText) statusText.textContent = text;
-  if (statusChip) statusChip.textContent = text || "Idle";
+  if (statusChip) statusChip.textContent = text;
 }
 
 export function logLine(msg) {
@@ -93,11 +87,6 @@ export function logLine(msg) {
   const time = new Date().toLocaleTimeString();
   line.innerHTML = `<span class="time">[${time}]</span>${msg}`;
   log.appendChild(line);
-
-  const autoScrollCheckbox = document.getElementById("chk-autoscroll");
-  if (!autoScrollCheckbox || autoScrollCheckbox.checked) {
-    log.scrollTop = log.scrollHeight;
-  }
 }
 
 export function initEditorResizer() {
@@ -113,8 +102,8 @@ export function initEditorResizer() {
   let startEditorHeight = 0;
   let totalHeight = 0;
 
-  const MIN_EDITOR = 400;
-  const MIN_LOG    = 150;
+  const MIN_EDITOR = 200;
+  const MIN_LOG    = 100;
 
   let editorRatio = 0.7;
   let logRatio    = 0.3;
@@ -128,26 +117,11 @@ export function initEditorResizer() {
     container.style.setProperty("--log-ratio", String(logRatio));
   };
 
-  const computeInitialRatiosFromLayout = () => {
-    const editorRect = editorPane.getBoundingClientRect();
-    const logRect    = logPane.getBoundingClientRect();
-    const total      = editorRect.height + logRect.height;
-
-    if (total > 0) {
-      editorRatio = editorRect.height / total;
-    } else {
-      editorRatio = 0.7;
-    }
-    logRatio = 1 - editorRatio;
-    applyRatiosToCSS();
-  };
-
   const startDrag = (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
 
     isDragging = true;
-    document.body.classList.add("resizing");
 
     const editorRect = editorPane.getBoundingClientRect();
     const logRect    = logPane.getBoundingClientRect();
@@ -160,7 +134,6 @@ export function initEditorResizer() {
   const stopDrag = () => {
     if (!isDragging) return;
     isDragging = false;
-    document.body.classList.remove("resizing");
   };
 
   const doDrag = (e) => {
@@ -183,8 +156,6 @@ export function initEditorResizer() {
   resizer.addEventListener("mousedown", startDrag);
   window.addEventListener("mousemove", doDrag);
   window.addEventListener("mouseup", stopDrag);
-
-  computeInitialRatiosFromLayout();
 }
 
 export function initLineNumbers() {
@@ -202,9 +173,10 @@ export function initLineNumbers() {
     gutter.textContent = buf;
   };
 
+  // callback update function to re-render line numbers any time text changes.
   textarea.addEventListener("input", update);
-  textarea.addEventListener("change", update);
 
+  // callback set line numbers scroll to match textarea
   textarea.addEventListener("scroll", () => {
     gutter.scrollTop = textarea.scrollTop;
   });
