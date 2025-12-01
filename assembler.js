@@ -1,47 +1,121 @@
-/**
- * Parsed instruction:
- * {
- *   instruction: string,        // e.g. "addi"
- *   rd: string | null,          // "x1" or null
- *   rs1: string | null,         // "x2" or null
- *   rs2: string | null,         // "x3" or null
- *   immediate: number | null,   // PC-relative offset, imm, etc.
- *   raw: string,                // original (comment-stripped) line
- *   line: number,               // 1-based line number
- *   labels: string[],           // labels defined on this line
- *   targetLabel: string | null, // for branches/jumps that reference a label
- *   resolvedTargetIndex: number | null // instruction index of target if resolved
- * }
- */
+class Instruction {
+  constructor() {
+    this.instruction = null;
+    this.rd = null;
+    this.rs1 = null;
+    this.rs2 = null;
+    this.immediate = null;
+    this.rs3 = null;
+    this.rm = null;
+    this.metadata = {
+      line: null,
+      lineNumber: null,
+      labels: null,
+      targetLabel: null,
+      targetIndex: null
+    }
+  }
+}
 
-const R_TYPE = new Set([
-  "add", "sub", "and", "or", "xor",
-  "sll", "srl", "sra",
-  "slt", "sltu",
-  "mul", "mulh", "mulhsu", "mulhu"
-]);
+// A mnemonic group is a group of instruction mnemonics that share a similar structure for operand parsing.
+const MNEMONIC_GROUP = {
+  UPPER_IMMEDIATE: new Set([
+    "lui", "auipc"
+  ]),
 
-const I_TYPE = new Set([
-  "addi", "andi", "ori", "xori",
-  "slti", "sltiu",
-  "slli", "srli", "srai"
-]);
+  JAL: new Set([
+    "jal"
+  ]),
 
-const LOAD = new Set([
-  "lb", "lh", "lw", "lbu", "lhu"
-]);
+  JALR: new Set([
+    "jalr"
+  ]),
 
-const STORE = new Set([
-  "sb", "sh", "sw"
-]);
+  BRANCH: new Set([
+    "beq", "bne", "blt", "bge", "bltu", "bgeu"
+  ]),
 
-const BRANCH = new Set([
-  "beq", "bne", "blt", "bge", "bltu", "bgeu"
-]);
+  LOAD: new Set([
+    "lb", "lh", "lw", "lbu", "lhu"
+  ]),
 
-const JUMP = new Set([
-  "jal", "jalr"
-]);
+  STORE: new Set([
+    "sb", "sh", "sw"
+  ]),
+
+  ALU_IMM: new Set([
+    "addi", "slti", "sltiu", "xori", "ori", "andi", "slli", "srli", "srai"
+  ]),
+
+  ALU_REG: new Set([
+    "add", "sub", "sll", "slt", "sltu", "xor", "srl", "sra", "or", "and"
+  ]),
+
+  IGNORED: new Set([
+    "fence", "fence.tso", "ecall", "ebreak"
+  ]),
+
+  RV32M: new Set([
+    "mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu"
+  ]),
+
+  LOAD_RESERVED: new Set([
+    "lr.w"
+  ]),
+
+  STORE_CONDITIONAL: new Set([
+    "sc.w"
+  ]),
+
+  AMO: new Set([
+    "amoswap.w", "amoadd.w", "amoxor.w", "amoand.w", "amoor.w",
+    "amomin.w", "amomax.w", "amominu.w", "amomaxu.w"
+  ]),
+
+  FLOAT_LOAD: new Set([
+    "flw"
+  ]),
+
+  FLOAT_STORE: new Set([
+    "fsw"
+  ]),
+
+  FLOAT_MAC: new Set([
+    "fmadd.s", "fmsub.s", "fnmsub.s", "fnmadd.s"
+  ]),
+
+  FLOAT_FPU: new Set([
+    "fadd.s", "fsub.s", "fmul.s", "fdiv.s"
+  ]),
+
+  FLOAT_SQRT: new Set([
+    "fsqrt.s"
+  ]),
+
+  FLOAT_SGN: new Set([
+    "fsgnj.s", "fsgnjn.s", "fsgnjx.s"
+  ]),
+
+  FLOAT_MINMAX: new Set([
+    "fmin.s", "fmax.s"
+  ]),
+
+  FLOAT_CONVERT: new Set([
+    "fcvt.w.s", "fcvt.wu.s", "fcvt.s.w", "fcvt.s.wu"
+  ]),
+
+  FLOAT_MV: new Set([
+    "fmv.x.w", "fmv.w.x"
+  ]),
+
+  FLOAT_COMPARE: new Set([
+    "feq.s", "flt.s", "fle.s"
+  ]),
+
+  FLOAT_CLASS: new Set([
+    "fclass.s"
+  ]),
+};
 
 function stripComment(line) {
   // Support both "#" and "//" comments
@@ -63,11 +137,54 @@ function stripComment(line) {
   return line;
 }
 
+const REG_ABI_MAP = {
+  zero: "x0",
+  ra: "x1",
+  sp: "x2",
+  gp: "x3",
+  tp: "x4",
+  t0: "x5",
+  t1: "x6",
+  t2: "x7",
+
+  s0: "x8", fp: "x8",
+  s1: "x9",
+
+  a0: "x10",
+  a1: "x11",
+  a2: "x12",
+  a3: "x13",
+  a4: "x14",
+  a5: "x15",
+  a6: "x16",
+  a7: "x17",
+
+  s2: "x18",
+  s3: "x19",
+  s4: "x20",
+  s5: "x21",
+  s6: "x22",
+  s7: "x23",
+  s8: "x24",
+  s9: "x25",
+  s10: "x26",
+  s11: "x27",
+
+  t3: "x28",
+  t4: "x29",
+  t5: "x30",
+  t6: "x31"
+};
+
 function parseRegister(token) {
   if (!token) return null;
   const t = token.trim().toLowerCase();
   if (/^x([0-9]|[12][0-9]|3[01])$/.test(t)) {
     return t;
+  }
+  const mapped = REG_ABI_MAP[token];
+  if (mapped) {
+    return mapped;
   }
   return null;
 }
@@ -80,278 +197,406 @@ function parseImmediate(token) {
   return value | 0;
 }
 
-function parseLoadStoreOperands(mnemonic, operandTokens) {
-  if (operandTokens.length !== 2) {
-    return { rd: null, rs1: null, rs2: null, immediate: null, targetLabel: null };
+function parseOffsetRegister(token) {
+  if (!token) return null;
+  const match = /^(.+)\((.+)\)$/.exec(token);
+  if (!match) {
+    throw new Error(`Invalid memory operand '${token}' (expected imm(rs))`);
   }
-
-  const opA = operandTokens[0].trim();
-  const opB = operandTokens[1].trim();
-
-  const m = /^(-?\d+)\(([^)]+)\)$/.exec(opB);
-  if (!m) {
-    return { rd: null, rs1: null, rs2: null, immediate: null, targetLabel: null };
-  }
-
-  const offsetStr = m[1];
-  const baseRegStr = m[2];
-
-  const offset = parseImmediate(offsetStr);
-  const baseReg = parseRegister(baseRegStr);
-
-  if (LOAD.has(mnemonic)) {
-    return {
-      rd: parseRegister(opA),
-      rs1: baseReg,
-      rs2: null,
-      immediate: offset,
-      targetLabel: null
-    };
-  }
-
-  if (STORE.has(mnemonic)) {
-    return {
-      rd: null,
-      rs1: baseReg,
-      rs2: parseRegister(opA),
-      immediate: offset,
-      targetLabel: null
-    };
-  }
-
-  return { rd: null, rs1: null, rs2: null, immediate: null, targetLabel: null };
+  const immToken = match[1].trim();
+  const rsToken = match[2].trim();
+  const rs = parseRegister(rsToken);
+  const imm = parseImmediate(immToken);
+  return { rs, imm };
 }
 
-function parseRTypeOperands(operandTokens) {
-  const [rdTok, rs1Tok, rs2Tok] = operandTokens;
-  return {
-    rd: parseRegister(rdTok),
-    rs1: parseRegister(rs1Tok),
-    rs2: parseRegister(rs2Tok),
-    immediate: null,
-    targetLabel: null
-  };
-}
-
-function parseITypeOperands(operandTokens) {
-  const [rdTok, rs1Tok, immTok] = operandTokens;
-  return {
-    rd: parseRegister(rdTok),
-    rs1: parseRegister(rs1Tok),
-    rs2: null,
-    immediate: parseImmediate(immTok),
-    targetLabel: null
-  };
-}
-
-function parseBranchOperands(mnemonic, operandTokens) {
-  if (operandTokens.length !== 3) {
-    return { rd: null, rs1: null, rs2: null, immediate: null, targetLabel: null };
+function parseRoundingMode(token) {
+  if (!token) return null;
+  const rm = token.trim().toLowerCase();
+  switch(rm) {
+    case "rne": {
+      return rm;
+    }
+    case "rtz": {
+      return rm;
+    }
+    case "rdn": {
+      return rm;
+    }
+    case "rup": {
+      return rm;
+    }
+    case "rmm": {
+      return rm;
+    }
+    case "dyn": {
+      return rm;
+    }
   }
-
-  const [rs1Tok, rs2Tok, offOrLabelTok] = operandTokens;
-  const rs1 = parseRegister(rs1Tok);
-  const rs2 = parseRegister(rs2Tok);
-
-  const imm = parseImmediate(offOrLabelTok);
-  if (imm !== null) {
-    return {
-      rd: null,
-      rs1,
-      rs2,
-      immediate: imm,
-      targetLabel: null
-    };
-  }
-
-  return {
-    rd: null,
-    rs1,
-    rs2,
-    immediate: null,
-    targetLabel: offOrLabelTok.trim()
-  };
-}
-
-function parseJumpOperands(mnemonic, operandTokens) {
-  let rd = "x1";
-  let offOrLabelTok = null;
-
-  if (operandTokens.length === 1) {
-    offOrLabelTok = operandTokens[0];
-  } else if (operandTokens.length === 2) {
-    rd = parseRegister(operandTokens[0]) || rd;
-    offOrLabelTok = operandTokens[1];
-  } else {
-    return { rd: null, rs1: null, rs2: null, immediate: null, targetLabel: null };
-  }
-
-  const imm = parseImmediate(offOrLabelTok);
-  if (imm !== null) {
-    return {
-      rd,
-      rs1: null,
-      rs2: null,
-      immediate: imm,
-      targetLabel: null
-    };
-  }
-
-  return {
-    rd,
-    rs1: null,
-    rs2: null,
-    immediate: null,
-    targetLabel: offOrLabelTok.trim()
-  };
-}
-
-function parseGenericOperands(operandTokens) {
-  const [a, b, c] = operandTokens;
-  let rd = null, rs1 = null, rs2 = null, immediate = null;
-
-  if (a) rd = parseRegister(a);
-  if (b) {
-    const asReg = parseRegister(b);
-    if (asReg !== null) rs1 = asReg;
-    else immediate = parseImmediate(b);
-  }
-  if (c) {
-    const asReg = parseRegister(c);
-    if (asReg !== null) rs2 = asReg;
-    else if (immediate === null) immediate = parseImmediate(c);
-  }
-
-  return { rd, rs1, rs2, immediate, targetLabel: null };
+  throw new Error(`Unrecognized rounding mode ${token}`);
 }
 
 export function assembleToInstructions(text) {
-  const lines = text.split(/\r?\n/);
+  const lines = text.split(/\r?\n/); // split lines of code into array
 
   const instructions = [];
   const errors = [];
-  const labelToIndex = Object.create(null);
+  const labelToIndex = Object.create(null); // dictionary to translate label to instruction index
 
-  let instrIndex = 0;
+  let instructionIndex = 0; // instruction index in-memory (ignoring comments/labels)
 
-  for (let i = 0; i < lines.length; i++) {
-    const lineNumber = i + 1;
-    const rawLine = lines[i];
+  for (let i = 0; i < lines.length; i++) { // iterate over lines of code
+    const lineNumber = i + 1; // line number is 1-indexed
+    let line = stripComment(lines[i]).trim(); // remove comment from line
+    if (!line) continue; // if line was only a comment, continue
 
-    let stripped = stripComment(rawLine).trim();
-    if (!stripped) continue;
+    const labels = []; // list of labels for this instruction
 
-    const labelsHere = [];
-
+    // extract labels for this instruction
     while (true) {
-      const labelMatch = /^([A-Za-z_][A-Za-z0-9_]*)\s*:(.*)$/.exec(stripped);
-      if (!labelMatch) break;
+      const labelMatch = /^([A-Za-z_][A-Za-z0-9_]*)\s*:(.*)$/.exec(line); // matches "label1: addi x1 x0 10" to ["label1: addix1 x0 10", "label1", "addi x1 x0 10"]
+      if (!labelMatch) break; // if not a label (should be an instruction), break out of trying to find labels
 
-      const label = labelMatch[1];
-      stripped = labelMatch[2].trim();
+      const labelName = labelMatch[1];
+      line = labelMatch[2].trim(); // update line to exclude found label (allows recursion)
 
-      if (labelToIndex[label] !== undefined) {
+      if (labelToIndex[labelName] !== undefined) { // create an error if a label with this name already exists
         errors.push({
-          line: lineNumber,
-          raw: rawLine,
-          error: `Duplicate label '${label}'`
+          lineNumber: lineNumber,
+          line: lines[i],
+          error: `Duplicate label '${labelName}'`
         });
       } else {
-        labelToIndex[label] = instrIndex;
+        labelToIndex[labelName] = instructionIndex;
       }
-      labelsHere.push(label);
-      if (!stripped) break;
+      labels.push(labelName);
+      if (!line) break; // if line is empty, there is no more to recurse over
     }
 
-    if (!stripped) {
-      continue;
+    if (!line) { // if line is empty, the line only had label(s)
+      continue; 
     }
 
-    const firstSpaceIdx = stripped.search(/\s/);
-    let mnemonic, operandPart;
+    // split the instruction mnemonic from the operands
+    const firstSpaceIdx = line.search(/\s/);
+    let mnemonic, operands;
     if (firstSpaceIdx === -1) {
-      mnemonic = stripped;
-      operandPart = "";
+      mnemonic = line;
+      operands = "";
     } else {
-      mnemonic = stripped.slice(0, firstSpaceIdx);
-      operandPart = stripped.slice(firstSpaceIdx + 1);
+      mnemonic = line.slice(0, firstSpaceIdx);
+      operands = line.slice(firstSpaceIdx + 1);
     }
+
+    const instruction = new Instruction();
 
     mnemonic = mnemonic.toLowerCase();
+    instruction.instruction = mnemonic;
 
-    const operandTokens = operandPart
+    // split the operands into an array of tokens
+    const operandTokens = operands
       .replace(/,/g, " ")
       .split(/\s+/)
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
 
-    let rd = null, rs1 = null, rs2 = null, immediate = null, targetLabel = null;
-
     try {
-      if (R_TYPE.has(mnemonic) && operandTokens.length === 3) {
-        ({ rd, rs1, rs2, immediate, targetLabel } =
-          parseRTypeOperands(operandTokens));
-      } else if (I_TYPE.has(mnemonic) && operandTokens.length === 3) {
-        ({ rd, rs1, rs2, immediate, targetLabel } =
-          parseITypeOperands(operandTokens));
-      } else if (LOAD.has(mnemonic) || STORE.has(mnemonic)) {
-        ({ rd, rs1, rs2, immediate, targetLabel } =
-          parseLoadStoreOperands(mnemonic, operandTokens));
-      } else if (BRANCH.has(mnemonic)) {
-        ({ rd, rs1, rs2, immediate, targetLabel } =
-          parseBranchOperands(mnemonic, operandTokens));
-      } else if (JUMP.has(mnemonic)) {
-        ({ rd, rs1, rs2, immediate, targetLabel } =
-          parseJumpOperands(mnemonic, operandTokens));
-      } else {
-        ({ rd, rs1, rs2, immediate, targetLabel } =
-          parseGenericOperands(operandTokens));
+      for (let mnemonic_group in MNEMONIC_GROUP) { // MNEMONIC_GROUP has groups of mnemonics that share a pattern for operands
+        if (MNEMONIC_GROUP[mnemonic_group].has(mnemonic)) { // if this mnemonic group has this instruction's mnemonic, we have a match
+          switch(mnemonic_group) { // parse operands depending on mnemonic
+            case "UPPER_IMMEDIATE": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.immediate = parseImmediate(operandTokens[1]);
+              break;
+            }
+            case "JAL": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(operandTokens[1])) {
+                instruction.metadata.targetLabel = operandTokens[1];
+              } else {
+                instruction.immediate = parseImmediate(operandTokens[1]);
+              }
+              break;
+            }
+            case "JALR": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              const { rs, imm } = parseOffsetRegister(operandTokens[1]);
+              instruction.rs1 = rs;
+              instruction.immediate = imm;
+              break;
+            }
+            case "BRANCH": {
+              if (operandTokens.length !== 3) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rs1 = parseRegister(operandTokens[0]);
+              instruction.rs2 = parseRegister(operandTokens[1]);
+              if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(operandTokens[2])) {
+                instruction.metadata.targetLabel = operandTokens[2];
+              } else {
+                instruction.immediate = parseImmediate(operandTokens[2]);
+              }
+              break;
+            }
+            case "LOAD": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              const { rs, imm } = parseOffsetRegister(operandTokens[1]);
+              instruction.rs1 = rs;
+              instruction.immediate = imm;
+              break;
+            }
+            case "STORE": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rs2 = parseRegister(operandTokens[0]);
+              const { rs, imm } = parseOffsetRegister(operandTokens[1]);
+              instruction.rs1 = rs;
+              instruction.immediate = imm;
+              break;
+            }
+            case "ALU_IMM": {
+              if (operandTokens.length !== 3) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs1 = parseRegister(operandTokens[1]);
+              instruction.immediate = parseImmediate(operandTokens[2]);
+              break;
+            }
+            case "ALU_REG": {
+              if (operandTokens.length !== 3) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs1 = parseRegister(operandTokens[1]);
+              instruction.rs2 = parseRegister(operandTokens[2]);
+              break;
+            }
+            case "IGNORED": {
+              instruction.instruction = "addi";
+              instruction.rd = parseRegister("x0");
+              instruction.rs1 = parseRegister("x0");
+              instruction.immediate = parseImmediate("0");
+              break;
+            }
+            case "RV32M": {
+              if (operandTokens.length !== 3) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs1 = parseRegister(operandTokens[1]);
+              instruction.rs2 = parseRegister(operandTokens[2]);
+              break;
+            }
+            case "LOAD_RESERVED": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              const { rs, imm } = parseOffsetRegister(operandTokens[1]);
+              instruction.rs1 = rs;
+              instruction.immediate = imm;
+              break;
+            }
+            case "STORE_CONDITIONAL": {
+              if (operandTokens.length !== 3) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs2 = parseRegister(operandTokens[1]);
+              const { rs, imm } = parseOffsetRegister(operandTokens[2]);
+              instruction.rs1 = rs;
+              instruction.immediate = imm;
+              break;
+            }
+            case "AMO": {
+              if (operandTokens.length !== 3) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs2 = parseRegister(operandTokens[1]);
+              const { rs, imm } = parseOffsetRegister(operandTokens[2]);
+              instruction.rs1 = rs;
+              break;
+            }
+            case "FLOAT_LOAD": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              const { rs, imm } = parseOffsetRegister(operandTokens[1]);
+              instruction.rs1 = rs;
+              instruction.immediate = imm;
+              break;
+            }
+            case "FLOAT_STORE": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rs2 = parseRegister(operandTokens[0]);
+              const { rs, imm } = parseOffsetRegister(operandTokens[1]);
+              instruction.rs1 = rs;
+              instruction.immediate = imm;
+              break;
+            }
+            case "FLOAT_MAC": {
+              if (operandTokens.length === 4) {
+                instruction.rm = "dyn";
+                instruction.rd = parseRegister(operandTokens[0]);
+                instruction.rs1 = parseRegister(operandTokens[1]);
+                instruction.rs2 = parseRegister(operandTokens[2]);
+                instruction.rs3 = parseRegister(operandTokens[3]);
+              } else if (operandTokens.length === 5) {
+                instruction.rd = parseRegister(operandTokens[0]);
+                instruction.rs1 = parseRegister(operandTokens[1]);
+                instruction.rs2 = parseRegister(operandTokens[2]);
+                instruction.rs3 = parseRegister(operandTokens[3]);
+                instruction.rm = parseRoundingMode(operandTokens[4]);
+              } else {
+                throw new Error("Wrong number of operands.");
+              }
+              break;
+            }
+            case "FLOAT_FPU": {
+              if (operandTokens.length === 3) {
+                instruction.rm = "dyn";
+                instruction.rd = parseRegister(operandTokens[0]);
+                instruction.rs1 = parseRegister(operandTokens[1]);
+                instruction.rs2 = parseRegister(operandTokens[2]);
+              } else if (operandTokens.length === 4) {
+                instruction.rd = parseRegister(operandTokens[0]);
+                instruction.rs1 = parseRegister(operandTokens[1]);
+                instruction.rs2 = parseRegister(operandTokens[2]);
+                instruction.rm = parseRoundingMode(operandTokens[3]);
+              } else {
+                throw new Error("Wrong number of operands.");
+              }
+              break;
+            }
+            case "FLOAT_SQRT": {
+              if (operandTokens.length === 2) {
+                instruction.rm = "dyn";
+                instruction.rd = parseRegister(operandTokens[0]);
+                instruction.rs1 = parseRegister(operandTokens[1]);
+              } else if (operandTokens.length === 3) {
+                instruction.rd = parseRegister(operandTokens[0]);
+                instruction.rs1 = parseRegister(operandTokens[1]);
+                instruction.rm = parseRoundingMode(operandTokens[2]);
+              } else {
+                throw new Error("Wrong number of operands.");
+              }
+              break;
+            }
+            case "FLOAT_SGN": {
+              if (operandTokens.length !== 3) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs1 = parseRegister(operandTokens[1]);
+              instruction.rs2 = parseRegister(operandTokens[2]);
+              break;
+            }
+            case "FLOAT_MINMAX": {
+              if (operandTokens.length !== 3) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs1 = parseRegister(operandTokens[1]);
+              instruction.rs2 = parseRegister(operandTokens[2]);
+              break;
+            }
+            case "FLOAT_CONVERT": {
+              if (operandTokens.length === 2) {
+                instruction.rm = "dyn";
+                instruction.rd = parseRegister(operandTokens[0]);
+                instruction.rs1 = parseRegister(operandTokens[1]);
+              } else if (operandTokens.length === 3) {
+                instruction.rd = parseRegister(operandTokens[0]);
+                instruction.rs1 = parseRegister(operandTokens[1]);
+                instruction.rm = parseRoundingMode(operandTokens[2]);
+              } else {
+                throw new Error("Wrong number of operands.");
+              }
+              break;
+            }
+            case "FLOAT_MV": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs1 = parseRegister(operandTokens[1]);
+              break;
+            }
+            case "FLOAT_COMPARE": {
+              if (operandTokens.length !== 3) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs1 = parseRegister(operandTokens[1]);
+              instruction.rs2 = parseRegister(operandTokens[2]);
+              break;
+            }
+            case "FLOAT_CLASS": {
+              if (operandTokens.length !== 2) {
+                throw new Error("Wrong number of operands.");
+              }
+              instruction.rd = parseRegister(operandTokens[0]);
+              instruction.rs1 = parseRegister(operandTokens[1]);
+              break;
+            }
+          }
+        }
       }
     } catch (e) {
       errors.push({
-        line: lineNumber,
-        raw: rawLine,
+        lineNumber: lineNumber,
+        line: lines[i],
         error: String(e)
-      });
+      })
       continue;
     }
 
-    instructions.push({
-      instruction: mnemonic,
-      rd,
-      rs1,
-      rs2,
-      immediate,
-      raw: stripped,
-      line: lineNumber,
-      labels: labelsHere,
-      targetLabel,
-      resolvedTargetIndex: null
-    });
+    instructions.push(
+      instruction
+    );
 
-    instrIndex++;
+    instructionIndex++;
   }
 
+  // after all lines are parsed, go back and resolve target index for any labels
   for (let i = 0; i < instructions.length; i++) {
     const instr = instructions[i];
-    if (!instr.targetLabel) continue;
+    if (!instr.metadata.targetLabel) continue; // if instruction doesn't have a targetLabel, continue
 
-    const targetIdx = labelToIndex[instr.targetLabel];
-    if (targetIdx === undefined) {
+    const targetIndex = labelToIndex[instr.metadata.targetLabel];
+    if (targetIndex === undefined) {
       errors.push({
-        line: instr.line,
-        raw: instr.raw,
-        error: `Unknown label '${instr.targetLabel}'`
+        lineNumber: instr.metadata.lineNumber,
+        line: instr.metadata.line,
+        error: `Unknown label '${instr.metadata.targetLabel}'`
       });
       continue;
     }
     
     const nextInstrPC = (i + 1) * 4;
-    const targetInstrPC = targetIdx * 4;
-    const immBytes = (targetInstrPC - nextInstrPC) | 0;
+    const targetInstrPC = targetIndex * 4;
+    const offset = (targetInstrPC - nextInstrPC) | 0;
 
-    instr.immediate = immBytes;
-    instr.resolvedTargetIndex = targetIdx;
+    instr.immediate = offset;
+    instr.metadata.targetIndex = targetIndex;
   }
 
   return { instructions, errors, labelToIndex };
