@@ -1,16 +1,9 @@
-The index.html is in a good spot. style.css is close to good. ui.js probably needs hella rewriting.
+index.html needs to be updated to show floating point registers and possibly rendering floating point value of memory data.
+ui.js and style.css need to be updated along with index.html  for similar reasons.
 
-assembler.js, cpu.js, runner.js are the core of everything that needs to be built, assembler.js first for sure. Then cpu.js/runner.js maybe.
+assembler.js needs to have pseudoinstructions implemented.
+Machine code generation also needs to be added, but this is independent of everything else and not technically needed to emulate the ISA. This will require user interface additions as well.
+
+cpu.js and runner.js need to be rewritten to contain the cpu state and also run the program.
 
 main.js may need to be concurrently worked on throughout.
-
-Add button to download assembled machine code.
-
-1. check over style.css for unused stuff and anything weird.
-2. rewrite ui.js
-
-3. rewrite/implement assembler.js
-4. rewrite/implement cpu.js
-5. rewrite/implement runner.js
-
-0. rewrite main.js
