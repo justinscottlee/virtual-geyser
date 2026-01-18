@@ -122,7 +122,7 @@ export function stepCPU() {
     }
     case "jalr": {
       CPU.regfile[rd] = CPU.pc + 4n;
-      CPU.pc = (rs1_data + imm_I) & 0xFFFFFFFEn;
+      CPU.pc = (rs1_data + imm_I) & (BigInt.asIntN(32, -1n) & 1n);
       jumped = true;
       break;
     }
@@ -162,130 +162,130 @@ export function stepCPU() {
       break;
     }
     case "bgeu": {
-      if (rs1_datau >= rs2_datau   ) {
+      if (rs1_datau >= rs2_datau) {
         CPU.pc = CPU.pc + imm_B;
         jumped = true;
       }
       break;
     }
     case "lb": {
-      let addr = Number(CPU.regfile[rs1] + imm_I);
+      let addr = Number(rs1_datau + imm_I);
       CPU.regfile[rd] = ((BigInt(CPU.memory[addr]) & 0xFFn) << 24n) >> 24n;
       break;
     }
     case "lbu": {
-      let addr = Number(CPU.regfile[rs1] + imm_I);
+      let addr = Number(rs1_datau + imm_I);
       CPU.regfile[rd] = ((BigInt(CPU.memory[addr]) & 0xFFn) << 24n) >> 24n;
       break;
     }
     case "lh": {
-      let addr = Number(CPU.regfile[rs1] + imm_I);
+      let addr = Number(rs1_datau + imm_I);
       CPU.regfile[rd] = (((BigInt(CPU.memory[addr+1]) & 0xFFn) << 24n) >> 16n) | (BigInt(CPU.memory[addr]) & 0xFFn);
       break;
     }
     case "lhu": {
-      let addr = Number(CPU.regfile[rs1] + imm_I);
+      let addr = Number(rs1_datau + imm_I);
       CPU.regfile[rd] = (((BigInt(CPU.memory[addr+1]) & 0xFFn) << 24n) >> 16n) | (BigInt(CPU.memory[addr]) & 0xFFn);
       break;
     }
     case "lw": {
-      let addr = Number(CPU.regfile[rs1] + imm_I);
+      let addr = Number(rs1_datau + imm_I);
       CPU.regfile[rd] = ((BigInt(CPU.memory[addr+3]) & 0xFFn) << 24n) | (((BigInt(CPU.memory[addr+2]) & 0xFFn) << 24n) >> 8n) | (((BigInt(CPU.memory[addr+1]) & 0xFFn) << 24n) >> 16n) | (BigInt(CPU.memory[addr]) & 0xFFn);
       break;
     }
     case "sb": {
-      let addr = Number(CPU.regfile[rs1] + imm_S);
-      CPU.memory[addr] = Number(CPU.regfile[rs2] & 0xFFn);
+      let addr = Number(rs1_datau + imm_S);
+      CPU.memory[addr] = Number(rs2_datau & 0xFFn);
       break;
     }
     case "sh": {
-      let addr = Number(CPU.regfile[rs1] + imm_S);
-      CPU.memory[addr] = Number(CPU.regfile[rs2] & 0xFFn);
-      CPU.memory[addr+1] = Number((CPU.regfile[rs2] >> 8n) & 0xFFn);
+      let addr = Number(rs1_datau + imm_S);
+      CPU.memory[addr] = Number(rs2_datau & 0xFFn);
+      CPU.memory[addr+1] = Number((rs2_datau >> 8n) & 0xFFn);
       break;
     }
     case "sw": {
-      let addr = Number(CPU.regfile[rs1] + imm_S);
-      CPU.memory[addr] = Number(CPU.regfile[rs2] & 0xFFn);
-      CPU.memory[addr+1] = Number((CPU.regfile[rs2] >> 8n) & 0xFFn);
-      CPU.memory[addr+2] = Number((CPU.regfile[rs2] >> 16n) & 0xFFn);
-      CPU.memory[addr+3] = Number((CPU.regfile[rs2] >> 24n) & 0xFFn);
+      let addr = Number(rs1_datau + imm_S);
+      CPU.memory[addr] = Number(rs2_datau & 0xFFn);
+      CPU.memory[addr+1] = Number((rs2_datau >> 8n) & 0xFFn);
+      CPU.memory[addr+2] = Number((rs2_datau >> 16n) & 0xFFn);
+      CPU.memory[addr+3] = Number((rs2_datau >> 24n) & 0xFFn);
       break;
     }
     case "addi": {
-      CPU.regfile[rd] = CPU.regfile[rs1] + imm_I;
+      CPU.regfile[rd] = rs1_data + imm_I;
       break;
     }
     case "slti": {
-      CPU.regfile[rd] = (CPU.regfile[rs1] < imm_I) ? 1n : 0n;
+      CPU.regfile[rd] = (rs1_data < imm_I) ? 1n : 0n;
       break;
     }
     case "sltiu": {
-      CPU.regfile[rd] = (CPU.regfile[rs1] < imm_I) ? 1n : 0n;
+      CPU.regfile[rd] = (rs1_datau < BigInt.asUintN(32, imm_I)) ? 1n : 0n;
       break;
     }
     case "xori": {
-      CPU.regfile[rd] = CPU.regfile[rs1] ^ imm_I;
+      CPU.regfile[rd] = rs1_datau ^ imm_I;
       break;
     }
     case "ori": {
-      CPU.regfile[rd] = CPU.regfile[rs1] | imm_I;
+      CPU.regfile[rd] = rs1_datau | imm_I;
       break;
     }
     case "andi": {
-      CPU.regfile[rd] = CPU.regfile[rs1] & imm_I;
+      CPU.regfile[rd] = rs1_datau & imm_I;
       break;
     }
     case "slli": {
-      CPU.regfile[rd] = CPU.regfile[rs1] << (imm_I & 0x1Fn);
+      CPU.regfile[rd] = rs1_datau << (imm_I & 0x1F);
       break;
     }
     case "srli": {
-      CPU.regfile[rd] = CPU.regfile[rs1] >> (imm_I & 0x1Fn);
+      CPU.regfile[rd] = rs1_datau >> (imm_I & 0x1F);
       break;
     }
     case "srai": {
-      CPU.regfile[rd] = rs1_data >> (imm_I & 0x1Fn);
+      CPU.regfile[rd] = rs1_data >> (imm_I & 0x1F);
       break;
     }
     case "add": {
-      CPU.regfile[rd] = CPU.regfile[rs1] + CPU.regfile[rs2];
+      CPU.regfile[rd] = rs1_data + rs2_data;
       break;
     }
     case "sub": {
-      CPU.regfile[rd] = CPU.regfile[rs1] - CPU.regfile[rs2];
+      CPU.regfile[rd] = rs1_data - rs2_data;
       break;
     }
     case "slt": {
-      CPU.regfile[rd] = (CPU.regfile[rs1] < CPU.regfile[rs2]) ? 1n : 0n;
+      CPU.regfile[rd] = (rs1_data < rs2_data) ? 1n : 0n;
       break;
     }
     case "sltu": {
-      CPU.regfile[rd] = (CPU.regfile[rs1]< CPU.regfile[rs2]) ? 1n : 0n;
+      CPU.regfile[rd] = (rs1_datau < rs2_datau) ? 1n : 0n;
       break;
     }
     case "xor": {
-      CPU.regfile[rd] = CPU.regfile[rs1] ^ CPU.regfile[rs2];
+      CPU.regfile[rd] = rs1_datau ^ rs2_datau;
       break;
     }
     case "or": {
-      CPU.regfile[rd] = CPU.regfile[rs1] | CPU.regfile[rs2];
+      CPU.regfile[rd] = rs1_datau | rs2_datau;
       break;
     }
     case "and": {
-      CPU.regfile[rd] = CPU.regfile[rs1] & CPU.regfile[rs2];
+      CPU.regfile[rd] = rs1_datau & rs2_datau;
       break;
     }
     case "sll": {
-      CPU.regfile[rd] = CPU.regfile[rs1] << (CPU.regfile[rs2] & 0x1Fn);
+      CPU.regfile[rd] = rs1_datau << (rs2_datau & 0x1Fn);
       break;
     }
     case "srl": {
-      CPU.regfile[rd] = CPU.regfile[rs1] >> (CPU.regfile[rs2] & 0x1Fn);
+      CPU.regfile[rd] = rs1_datau >> (rs2_datau & 0x1Fn);
       break;
     }
     case "sra": {
-      CPU.regfile[rd] = CPU.regfile[rs1] >> (CPU.regfile[rs2] & 0x1Fn);
+      CPU.regfile[rd] = rs1_data >> (rs2_datau & 0x1Fn);
       break;
     }
     case "mul": {
