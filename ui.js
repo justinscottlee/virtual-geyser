@@ -8,8 +8,8 @@ function renderRegfile() {
   for (let i = 0; i < 32; i++) {
     const tr = document.createElement("tr");
     if (i === 0) tr.style.opacity = 0.6; // x0 never changes (hardwired 0) -> give a faded appearance
-    const dec = CPU.regs[i];
-    const hex = (dec >>> 0).toString(16).padStart(8, "0");
+    const dec = BigInt.asIntN(32, CPU.regfile[i]);
+    const hex = BigInt.asUintN(32, dec).toString(16).padStart(8, "0");
     tr.innerHTML = `
       <td>x${i}</td>
       <td>${dec}</td>
@@ -28,14 +28,14 @@ function renderMemory() {
   const wordsToShow = 512;
 
   for (let i = 0; i < wordsToShow; i++) {
-    if (i >= CPU.mem.length) break;
+    if (i >= CPU.memory.length) break;
 
     const addr = i << 2;
-    const dec = CPU.mem[i];
+    const dec = (CPU.memory[addr + 3] << 24) | (CPU.memory[addr + 2] << 16) | (CPU.memory[addr + 1] << 8) | (CPU.memory[addr]);
     const hex = (dec >>> 0).toString(16).padStart(8, "0");
     const tr = document.createElement("tr");
 
-    if ((CPU.pc >>> 2) === i) {
+    if ((CPU.pc >> 2n) == i) {
       tr.classList.add("current");
     }
 
@@ -54,7 +54,7 @@ function renderMeta() {
   const haltedEl = document.getElementById("meta-halted");
 
   if (pcEl) {
-    pcEl.textContent = "0x" + (CPU.pc >>> 0).toString(16).padStart(8, "0");
+    pcEl.textContent = "0x" + (CPU.pc >> 0n).toString(16).padStart(8, "0");
   }
   if (cyclesEl) {
     cyclesEl.textContent = CPU.cycles;

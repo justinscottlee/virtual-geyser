@@ -192,9 +192,11 @@ function parseRegister(token) {
 function parseImmediate(token) {
   if (!token) return null;
   const t = token.trim();
-  const value = Number.parseInt(t, 0);
-  if (Number.isNaN(value)) return null;
-  return value | 0;
+  try {
+    return BigInt(t);
+  } catch {
+    return null;
+  }
 }
 
 function parseOffsetRegister(token) {
@@ -301,8 +303,10 @@ export function assembleToInstructions(text) {
       .filter((t) => t.length > 0);
 
     try {
+      let validInstruction = false;
       for (let mnemonic_group in MNEMONIC_GROUP) { // MNEMONIC_GROUP has groups of mnemonics that share a pattern for operands
         if (MNEMONIC_GROUP[mnemonic_group].has(mnemonic)) { // if this mnemonic group has this instruction's mnemonic, we have a match
+          validInstruction = true;
           switch(mnemonic_group) { // parse operands depending on mnemonic
             case "UPPER_IMMEDIATE": {
               if (operandTokens.length !== 2) {
@@ -560,6 +564,9 @@ export function assembleToInstructions(text) {
           }
         }
       }
+      if (validInstruction == false) {
+        throw new Error("Unknown instruction.");
+      }
     } catch (e) {
       errors.push({
         lineNumber: lineNumber,
@@ -591,13 +598,13 @@ export function assembleToInstructions(text) {
       continue;
     }
     
-    const nextInstrPC = (i + 1) * 4;
+    const thisInstrPC = i * 4;
     const targetInstrPC = targetIndex * 4;
-    const offset = (targetInstrPC - nextInstrPC) | 0;
+    const offset = (targetInstrPC - thisInstrPC) | 0;
 
-    instr.immediate = offset;
+    instr.immediate = BigInt(offset);
     instr.metadata.targetIndex = targetIndex;
   }
 
-  return { instructions, errors, labelToIndex };
+  return { instructions, errors };
 }

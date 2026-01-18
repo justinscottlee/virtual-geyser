@@ -16,8 +16,8 @@ function runTick() {
     return;
   }
 
-  const info = stepCPU();
-  if (stepCallback) stepCallback(info);
+  stepCPU();
+  if (stepCallback) stepCallback();
 }
 
 export function startRun() {

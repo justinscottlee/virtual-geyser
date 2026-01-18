@@ -14,13 +14,6 @@ import {
   isRunning
 } from "./runner.js";
 
-function handleCPUInfo(info) {
-  if (!info) return;
-  if (info.message) logLine(info.message);
-  if (info.status) setStatus(info.status);
-  renderAll();
-}
-
 function initUI() {
   const btnLoad = document.getElementById("btn-load");
   const btnStep = document.getElementById("btn-step");
@@ -37,7 +30,7 @@ addi x2 x0 0   # initialize x2 to 0
 addi x3 x0 0   # initialize x3 to 0
 
 loop:
-addi x3 x3 x2  # raise x3 by x2
+add x3 x3 x2  # raise x3 by x2
 addi x2 x2 1   # increment x2
 bne x1 x2 loop # branch back to loop until x2 equals x1`;
   }
@@ -46,8 +39,8 @@ bne x1 x2 loop # branch back to loop until x2 equals x1`;
 
   if (btnLoad && programInput) {
     btnLoad.addEventListener("click", () => {
-      const info = loadProgramFromText(programInput.value);
-      handleCPUInfo(info);
+      loadProgramFromText(programInput.value);
+      renderAll();
     });
   }
 
@@ -55,8 +48,8 @@ bne x1 x2 loop # branch back to loop until x2 equals x1`;
     btnStep.addEventListener("click", () => {
       stopRunLoop();
       if (btnRun) btnRun.textContent = "Run";
-      const info = stepCPU();
-      handleCPUInfo(info);
+      stepCPU();
+      renderAll();
     });
   }
 
@@ -79,7 +72,7 @@ bne x1 x2 loop # branch back to loop until x2 equals x1`;
       stopRunLoop();
       if (btnRun) btnRun.textContent = "Run";
       const info = resetCPU();
-      handleCPUInfo(info);
+      renderAll();
     });
   }
 
@@ -107,10 +100,10 @@ bne x1 x2 loop # branch back to loop until x2 equals x1`;
 
   initEditorResizer();
 
-  setStepCallback(handleCPUInfo);
+  setStepCallback(renderAll);
 
-  const info = resetCPU();
-  handleCPUInfo(info);
+  resetCPU();
+  renderAll();
 }
 
 if (document.readyState === "loading") {
