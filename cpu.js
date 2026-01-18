@@ -95,11 +95,11 @@ export function stepCPU() {
   let imm_B;
   let imm_S;
   if (instruction.immediate != null) {
-    imm_U = (instruction.immediate & 0xFFFFFn) << 12n;
-    imm_J = (abs(instruction.immediate) & 0xFFFCn) * ((instruction.immediate < 0n) ? -1n : 1n); // NOTE: 0xFFFE is technically more appropriate here since is it multiples of 2-bytes. However, I believe this isn't necessary since I won't be using 16-bit compressed instructions?
-    imm_I = (abs(instruction.immediate) & 0x7FFn) * ((instruction.immediate < 0n) ? -1n : 1n);
-    imm_B = (abs(instruction.immediate) & 0x7FEn) * ((instruction.immediate < 0n) ? -1n : 1n);
-    imm_S = imm_I;
+    imm_U = BigInt.asUintN(20, instruction.immediate) << 12n;
+    imm_J = BigInt.asIntN(21, instruction.immediate) & (BigInt.asIntN(21, -1n) ^ 1n);
+    imm_I = BigInt.asIntN(12, instruction.immediate);
+    imm_B = BigInt.asIntN(12, instruction.immediate) & (BigInt.asIntN(12, -1n) ^ 1n);
+    imm_S = imm_I; // within the context of this emulator, there is no difference between these types because we don't actually go down to the intermediate step of machine code binary
   }
 
   let jumped = false;
