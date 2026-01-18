@@ -1,6 +1,5 @@
 import { assembleToInstructions } from "./assembler.js";
 import { logLine } from "./ui.js";
-import { abs } from "./bigintmath.js";
 
 export const CPU = {
   pc: 0n,
