@@ -69,6 +69,9 @@ export function renderAll() {
   renderRegfile();
   renderMemory();
   renderMeta();
+  if (typeof window.__updateLineNumbers === "function") {
+    window.__updateLineNumbers();
+  }
 }
 
 export function setStatus(text) {
@@ -163,14 +166,26 @@ export function initLineNumbers() {
   const gutter = document.getElementById("line-numbers");
   if (!textarea || !gutter) return;
 
+  const getCurrentSourceLine = () => {
+    const idx = Number(CPU.pc >> 2n);
+    const ln = CPU.program?.[idx].metadata.lineNumber;
+    if (typeof ln === "number") {
+      return ln;
+    } else {
+      return 0;
+    }
+  }
+
   const update = () => {
     const text = textarea.value || "";
     const lineCount = text.split(/\r\n|\r|\n/).length || 1;
+    const activeLine = getCurrentSourceLine();
     let buf = "";
     for (let i = 1; i <= lineCount; i++) {
-      buf += i + "\n";
+      const cls = (activeLine === i) ? "ln active" : "ln";
+      buf += `<div class="${cls}">${i}</div>`;
     }
-    gutter.textContent = buf;
+    gutter.innerHTML = buf;
   };
 
   // callback update function to re-render line numbers any time text changes.
@@ -182,4 +197,6 @@ export function initLineNumbers() {
   });
 
   update();
+
+  window.__updateLineNumbers = update;
 }

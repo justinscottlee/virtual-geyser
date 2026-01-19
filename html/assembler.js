@@ -294,6 +294,7 @@ export function assembleToInstructions(text) {
 
     mnemonic = mnemonic.toLowerCase();
     instruction.instruction = mnemonic;
+    instruction.metadata.lineNumber = lineNumber;
 
     // split the operands into an array of tokens
     const operandTokens = operands

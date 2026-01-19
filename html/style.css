@@ -34,6 +34,17 @@ main {
   overflow: hidden;
 }
 
+.line-numbers .ln {
+  padding: 0 8px;
+  white-space: pre;
+}
+
+.line-numbers .ln.active {
+  background: rgba(255, 230, 120, 0.35);
+  border-radius: 4px;
+}
+
+
 /*#region header*/
 header {
   padding: 0.75rem 1.25rem;
