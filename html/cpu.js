@@ -236,15 +236,15 @@ export function stepCPU() {
       break;
     }
     case "slli": {
-      CPU.regfile[rd] = rs1_datau << (imm_I & 0x1F);
+      CPU.regfile[rd] = rs1_datau << (imm_I & 0x1Fn);
       break;
     }
     case "srli": {
-      CPU.regfile[rd] = rs1_datau >> (imm_I & 0x1F);
+      CPU.regfile[rd] = rs1_datau >> (imm_I & 0x1Fn);
       break;
     }
     case "srai": {
-      CPU.regfile[rd] = rs1_data >> (imm_I & 0x1F);
+      CPU.regfile[rd] = rs1_data >> (imm_I & 0x1Fn);
       break;
     }
     case "add": {
