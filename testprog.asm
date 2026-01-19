@@ -116,6 +116,81 @@ AUTOMATIC_CHECK:
     xor x4 x2 x3        # x4 = x2 ^ x3
     bne x4 x0 FAIL
 
+    #######
+    # ORI #
+    #######
+    lui x1 0x12345      # x1 = 0x12345000
+    ori x2 x1 0x678     # x2 = (x1 | 0x678)
+    lui x3 0x12345      # x3 = 0x12345000
+    addi x3 x3 0x678    # x3 = 0x12345678
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+
+    lui x1 0x12345      # x1 = 0x12345000
+    addi x1 x1 0x678    # x1 = 0x12345678
+    ori x2 x1 -1        # x2 = (x1 | 0xFFFFFFFF)
+    addi x3 x0 -1       # x3 = 0xFFFFFFFF
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+
+    lui x1 0x12345      # x1 = 0x12345
+    ori x2 x1 0         # x2 = x1 | 0x0
+    addi x3 x1 0        # x3 = x1
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+
+    ########
+    # ANDI #
+    ########
+    lui x1 0xFFFFF      # x1 = 0xFFFFF000
+    addi x1 x1 0x5FF    # x1 = 0xFFFFF5FF
+    andi x2 x1 0x0FF    # x2 = (x1 & 0xFF)
+    addi x3 x0 0x0FF    # x3 = 0xFF
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+
+    lui x1 0x12345      # x1 = 0x12345000
+    addi x1 x1 0x678    # x1 = 0x12345678
+    andi x2 x1 0xF00    # x2 = (x1 & 0xFFFFFF00)
+    lui x3 0x12345      # x3 = 0x12345000
+    addi x3 x3 0x600    # x3 = 0x12345600
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+
+    ######################
+    # SLLI / SRLI / SRAI #
+    ######################
+    addi x1 x0 1        # x1 = 1
+    slli x2 x1 31       # x2 = (x1 << 31)
+    lui x3 0x80000      # x3 = 0x80000000
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+
+    lui x1 0x80000      # x1 = 0x80000000
+    srli x2 x1 2        # x2 = (x1 >>> 2)
+    lui x3 0x20000      # x3 = 0x20000000
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+    
+    lui x1 0x80000      # x1 = 0x80000000
+    srai x2 x1 2        # x2 = (x1 >> 2)
+    lui x3 0xE0000      # x3 = 0xE0000000
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+
+    addi x1 x0 -1       # x1 = 0xFFFFFFFF
+    srli x2 x1 1        # x2 = (x1 >>> 1)
+    lui x3 0x80000      # x3 = 0x80000000
+    addi x3 x3 -1       # x3 = 0x7FFFFFFF
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+
+    addi x1 x0 -1       # x1 = 0xFFFFFFFF
+    srai x2 x1 1        # x2 = (x1 >> 1)
+    addi x3 x0 -1       # x3 = 0xFFFFFFFF
+    xor x4 x2 x3        # x4 = x2 ^ x3
+    bne x4 x0 FAIL
+
     ########
     # PASS #
     ########
