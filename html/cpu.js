@@ -62,7 +62,6 @@ export function stepCPU() {
 
   const index = CPU.pc >> 2n;
   const instruction = CPU.program[index];
-  logLine(`Cycle ${CPU.cycles}: pc=0x${CPU.pc.toString(16).padStart(8, "0")} ${instruction.instruction}`)
 
   // convert registers to integers and instruction operands into convenient datatypes.
   let rd;
