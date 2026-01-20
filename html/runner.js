@@ -1,53 +1,74 @@
 import { CPU, stepCPU } from "./cpu.js";
+import { renderAll, setStatus } from "./ui.js";
 
-let runIntervalMs = 100;
 let running = false;
-let intervalId = null;
+let animationFrameId = null;
+let lastTimestamp = 0;
+let accumulator = 0;
 
-let stepCallback = null;
+let runSpeed = 10; 
 
-export function setStepCallback(cb) {
-  stepCallback = cb || null;
-}
+function runLoop(timestamp) {
+  if (!running) return;
 
-function runTick() {
+  // Calculate time passed since last frame
+  const deltaTime = timestamp - lastTimestamp;
+  lastTimestamp = timestamp;
+
   if (CPU.halted) {
     stopRunLoop();
+    setStatus("Halted");
+    renderAll();
     return;
   }
 
-  stepCPU();
-  if (stepCallback) stepCallback();
+  if (runSpeed == -1) {
+    // --- UNLIMITED MODE ---
+    const start = performance.now();
+    // Execute for a max of 12ms to keep UI responsive
+    while (performance.now() - start < 12) {
+      stepCPU();
+      if (CPU.halted) break;
+    }
+  } else {
+    // --- TIMED MODE (1Hz, 10Hz, etc) ---
+    const msPerStep = 1000 / runSpeed;
+    accumulator += deltaTime;
+
+    // "Consume" the accumulated time--this handles cases where deltaTime might be longer than msPerStep
+    while (accumulator >= msPerStep) {
+      stepCPU();
+      accumulator -= msPerStep;
+      if (CPU.halted) break;
+    }
+  }
+
+  // Render once per frame
+  renderAll();
+
+  animationFrameId = requestAnimationFrame(runLoop);
 }
 
 export function startRun() {
   if (running || CPU.halted) return;
-
   running = true;
-  intervalId = setInterval(runTick, runIntervalMs);
+  lastTimestamp = performance.now(); // Reset timer
+  accumulator = 0;
+  animationFrameId = requestAnimationFrame(runLoop);
 }
 
 export function stopRunLoop() {
-  if (intervalId !== null) {
-    clearInterval(intervalId);
-    intervalId = null;
-  }
   running = false;
-}
-
-export function updateRunSpeed(newMs) {
-  runIntervalMs = newMs;
-
-  if (running) {
-    clearInterval(intervalId);
-    intervalId = setInterval(runTick, runIntervalMs);
+  if (animationFrameId !== null) {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
   }
 }
 
-export function isRunning() {
-  return running;
+export function updateRunSpeed(speed) {
+  runSpeed = speed;
+  // Clear accumulator when speed changes
+  accumulator = 0;
 }
 
-export function getRunIntervalMs() {
-  return runIntervalMs;
-}
+export function isRunning() { return running; }

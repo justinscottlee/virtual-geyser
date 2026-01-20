@@ -7,6 +7,9 @@
   --editor-font-size: 0.85rem;
   --editor-line-height: 1.4;
   --editor-padding-block: 0.6rem;
+  
+  /* Optimization: Using system mono fonts directly to avoid layout shifts */
+  --mono-font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 *, *::before, *::after {
@@ -22,8 +25,12 @@ body {
   background: #05060a;
   color: #f5f5f7;
   overflow: hidden;
+  /* Optimization: Text rendering speed */
+  text-rendering: optimizeSpeed;
 }
 
+/* PERFORMANCE: Containment
+   Tells the browser these high-level areas won't affect each other's layout. */
 main {
   flex: 1 1 auto;
   min-height: 0;
@@ -32,18 +39,36 @@ main {
   gap: 0.75rem;
   padding: 0.75rem 1rem 1rem;
   overflow: hidden;
+  contain: layout; 
+}
+
+/* PERFORMANCE: Prevent layout shifts in the gutter */
+.line-numbers {
+  flex: 0 0 auto;
+  width: 3.5rem; /* Fixed width prevents jitter when line counts change */
+  padding: var(--editor-padding-block) 0;
+  user-select: none;
+  font-family: var(--mono-font);
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-line-height);
+  color: #6b6f8b;
+  background: #05060f;
+  border-right: 1px solid #25273a;
+  overflow: hidden;
+  contain: strict; /* Size is known, content won't change size */
 }
 
 .line-numbers .ln {
   padding: 0 8px;
-  white-space: pre;
+  text-align: right;
 }
 
+/* PERFORMANCE: Using transforms or simple background for active lines */
 .line-numbers .ln.active {
-  background: rgba(255, 230, 120, 0.35);
-  border-radius: 4px;
+  background: rgba(255, 230, 120, 0.2);
+  border-radius: 2px;
+  will-change: background-color;
 }
-
 
 /*#region header*/
 header {
@@ -86,6 +111,7 @@ header h1 span {
   flex-direction: column;
   min-height: 0;
   padding: 0.75rem;
+  contain: layout; 
 }
 
 .panel-header {
@@ -320,25 +346,27 @@ button:hover:not(:disabled) {
   flex: 1 1 auto;
 }
 
+/* PERFORMANCE: High-speed Log */
 .log {
   flex: 1 1 auto;
-  overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
+  overflow-y: auto;
+  font-family: var(--mono-font);
   font-size: 0.75rem;
   background: #050711;
   border-radius: 0.75rem;
   border: 1px solid #25273a;
-  padding: 0.75rem;
+  padding: 0.5rem;
+  
+  /* CRITICAL: Isolate the log so new entries don't trigger global repaints */
+  contain: content; 
+  overflow-anchor: auto; /* Keeps scroll at bottom naturally */
 }
 
 .log-line {
-  opacity: 0.85;
-}
-
-.log-line span.time {
-  opacity: 0.6;
-  margin-right: 0.25rem;
+  height: 1.2rem; /* Consistent height for scroll calc */
+  line-height: 1.2rem;
+  contain: content;
+  will-change: contents; /* Hints to GPU */
 }
 /*#endregion*/
 
@@ -379,10 +407,13 @@ button:hover:not(:disabled) {
   opacity: 0.75;
 }
 
+/* PERFORMANCE: Memory Scroll container */
 .memory-scroll {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  contain: strict; /* This area is a fixed viewport */
+  background: #050711;
 }
 /*#endregion*/
 
@@ -419,29 +450,30 @@ button:hover:not(:disabled) {
 /*#endregion*/
 
 /*#region Tables*/
-table th {
-  text-align: center;
-  border: 1px solid #25273a;
-  color: #c3c5e0;
-}
-
-table td {
-  text-align: right;
-}
-
-table td {
-  border-right: 1px solid #25273a;
-  border-left: 1px solid #25273a;
-}
-
+/* PERFORMANCE: Table Optimizations
+   Table-layout: fixed is MUCH faster because the browser only looks at the first row 
+   to determine column widths instead of analyzing the whole 512-row table. */
 table {
-  margin-top: 0.5rem;
+  table-layout: fixed; 
   width: 100%;
   border-collapse: collapse;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
+  font-family: var(--mono-font);
   font-size: 0.75rem;
   border-bottom: 1px solid #25273a;
+  contain: content;
+}
+
+/* Hard-code widths to avoid browser calculation */
+table th:nth-child(1) { width: 25%; }
+table th:nth-child(2) { width: 35%; }
+table th:nth-child(3) { width: 40%; }
+
+td, th {
+  height: 1.4rem; /* Fixed height prevents jumping */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 4px;
 }
 
 tbody tr:nth-child(odd) {
